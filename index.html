@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARBAB SIM DATABASE TOOL</title>
+<style>
+:root{
+  --g:#00ff66;
+  --c:#00fff0;
+  --r:#ff2b47;
+  --bg:#020703;
+  --panel:rgba(0,18,8,.72);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{
+  background:
+    radial-gradient(circle at 50% -10%, rgba(0,255,102,.16), transparent 55%),
+    radial-gradient(circle at 90% 110%, rgba(0,255,240,.10), transparent 50%),
+    var(--bg);
+  color:var(--g);
+  font-family:"Courier New",Consolas,"Lucida Console",monospace;
+  overflow-x:hidden;
+  min-height:100vh;
+  padding-bottom:120px;
+  text-shadow:0 0 6px rgba(0,255,102,.45);
+}
+#matrix{position:fixed;inset:0;z-index:0;opacity:.28}
+.scan{
+  position:fixed;inset:0;z-index:2;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.30) 0 1px,transparent 1px 3px);
+  mix-blend-mode:multiply;
+}
+.vignette{
+  position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.85) 100%);
+}
+.wrap{position:relative;z-index:3;max-width:1080px;margin:0 auto;padding:18px 14px 40px}
+
+/* ===== HEADER ===== */
+.topbar{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  font-size:11px;letter-spacing:2px;color:#5dffa8;border:1px solid rgba(0,255,102,.28);
+  background:rgba(0,255,102,.05);padding:7px 12px;margin-bottom:18px;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%);
+}
+.live{display:inline-flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--g);box-shadow:0 0 10px var(--g);animation:blink 1s steps(2) infinite}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:.15}}
+
+h1{
+  font-size:clamp(24px,5.2vw,50px);letter-spacing:4px;text-align:center;font-weight:900;
+  color:#eafff2;position:relative;line-height:1.15;
+  text-shadow:0 0 8px var(--g),0 0 22px var(--g),0 0 48px rgba(0,255,102,.6);
+  animation:flick 4s infinite;
+}
+h1 span{color:var(--c);text-shadow:0 0 10px var(--c),0 0 34px rgba(0,255,240,.7)}
+@keyframes flick{0%,94%,100%{opacity:1}95%{opacity:.55}96%{opacity:1}97%{opacity:.35}98%{opacity:1}}
+.glitch{
+  position:absolute;left:0;right:0;top:0;width:100%;overflow:hidden;
+  color:var(--r);text-shadow:2px 0 var(--r);opacity:.6;animation:gl 3.1s infinite linear alternate-reverse;
+}
+@keyframes gl{
+  0%{clip-path:inset(0 0 92% 0);transform:translateX(-2px)}
+  15%{clip-path:inset(22% 0 62% 0);transform:translateX(3px)}
+  30%{clip-path:inset(58% 0 28% 0);transform:translateX(-3px)}
+  45%{clip-path:inset(81% 0 5% 0);transform:translateX(2px)}
+  60%{clip-path:inset(12% 0 78% 0);transform:translateX(-1px)}
+  75%{clip-path:inset(45% 0 42% 0);transform:translateX(3px)}
+  100%{clip-path:inset(70% 0 18% 0);transform:translateX(-2px)}
+}
+.sub{
+  text-align:center;font-size:11px;letter-spacing:3px;color:#4dff97;margin:10px 0 6px;opacity:.85;
+}
+.ticker{
+  overflow:hidden;white-space:nowrap;border-top:1px solid rgba(0,255,102,.25);
+  border-bottom:1px solid rgba(0,255,102,.25);background:rgba(0,255,102,.04);
+  font-size:11px;letter-spacing:2px;padding:6px 0;margin:14px 0 20px;color:#79ffb4;
+}
+.ticker-track{display:inline-block;padding-left:100%;animation:scroll 22s linear infinite}
+@keyframes scroll{to{transform:translateX(-100%)}}
+
+/* ===== STATS ===== */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.stat{
+  border:1px solid rgba(0,255,102,.3);background:var(--panel);padding:10px 8px;text-align:center;
+  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
+}
+.stat b{display:block;font-size:clamp(13px,2.4vw,19px);color:#eafff2;letter-spacing:1px;text-shadow:0 0 8px var(--g)}
+.stat small{font-size:9px;letter-spacing:1.5px;color:#4dff97;opacity:.85}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+/* ===== PANELS ===== */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.panel{
+  border:1px solid rgba(0,255,102,.32);background:var(--panel);
+  padding:16px 14px;position:relative;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);
+  box-shadow:inset 0 0 40px rgba(0,255,102,.05);
+}
+.panel::before{
+  content:"";position:absolute;top:0;left:0;width:100%;height:1px;
+  background:linear-gradient(90deg,transparent,var(--g),transparent);opacity:.8;
+}
+.p-title{
+  font-size:12px;letter-spacing:3px;color:var(--c);margin-bottom:14px;
+  display:flex;align-items:center;gap:8px;text-shadow:0 0 10px rgba(0,255,240,.6);
+}
+.p-title::before{content:">";color:var(--g)}
+
+label{display:block;font-size:10px;letter-spacing:2px;color:#6dffab;margin:12px 0 5px}
+input,select{
+  width:100%;background:rgba(0,0,0,.65);border:1px solid rgba(0,255,102,.45);
+  color:var(--g);font-family:inherit;font-size:15px;letter-spacing:1.5px;padding:11px 12px;outline:none;
+  transition:.18s;border-radius:0;
+}
+input::placeholder{color:rgba(0,255,102,.35)}
+input:focus,select:focus{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 18px rgba(0,255,240,.45);color:#eafff2}
+select option{background:#02120a;color:var(--g)}
+
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btns{display:flex;gap:10px;margin-top:18px}
+.btn{
+  flex:1;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:2.5px;font-weight:700;
+  padding:13px 10px;background:rgba(0,255,102,.10);color:var(--g);
+  border:1px solid var(--g);transition:.16s;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+  text-shadow:0 0 8px var(--g);
+}
+.btn:hover{background:var(--g);color:#001b09;box-shadow:0 0 26px rgba(0,255,102,.75);text-shadow:none}
+.btn:active{transform:scale(.98)}
+.btn.danger{border-color:var(--r);color:var(--r);background:rgba(255,43,71,.08);text-shadow:0 0 8px var(--r)}
+.btn.danger:hover{background:var(--r);color:#1b0004;box-shadow:0 0 26px rgba(255,43,71,.7)}
+.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+
+/* ===== TERMINAL ===== */
+.term{
+  background:#000a04;border:1px solid rgba(0,255,102,.35);height:230px;overflow-y:auto;
+  padding:10px;font-size:12px;line-height:1.7;letter-spacing:.5px;
+  box-shadow:inset 0 0 30px rgba(0,255,102,.08);
+}
+.term div{white-space:pre-wrap;word-break:break-word}
+.term .ok{color:var(--g)}
+.term .info{color:var(--c)}
+.term .warn{color:#ffd400}
+.term .err{color:var(--r)}
+.term .dim{color:#3f9e6c}
+.cursor{display:inline-block;width:7px;height:13px;background:var(--g);animation:blink .9s steps(2) infinite;vertical-align:-2px}
+
+/* ===== PROGRESS ===== */
+.bar-wrap{display:none;margin-top:14px}
+.bar-wrap.show{display:block}
+.bar{height:12px;border:1px solid rgba(0,255,102,.5);background:rgba(0,0,0,.7);position:relative;overflow:hidden}
+.bar i{
+  position:absolute;inset:0;width:0%;display:block;
+  background:repeating-linear-gradient(90deg,var(--g) 0 8px,rgba(0,255,102,.35) 8px 12px);
+  box-shadow:0 0 18px var(--g);transition:width .18s linear;
+}
+.bar-txt{display:flex;justify-content:space-between;font-size:10px;letter-spacing:2px;color:#6dffab;margin-top:6px}
+
+/* ===== RESULT ===== */
+.results{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px}
+.card{
+  border:1px solid var(--g);background:linear-gradient(180deg,rgba(0,255,102,.09),rgba(0,0,0,.75));
+  padding:0;overflow:hidden;
+  clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px));
+  animation:pop .35s ease-out;
+  box-shadow:0 0 30px rgba(0,255,102,.22);
+}
+@keyframes pop{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.card-head{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  padding:10px 14px;background:rgba(0,255,102,.14);border-bottom:1px solid rgba(0,255,102,.4);
+  font-size:12px;letter-spacing:2px;color:#eafff2;
+}
+.tag{font-size:10px;border:1px solid var(--c);color:var(--c);padding:2px 8px;letter-spacing:1.5px}
+.card-body{padding:6px 14px 14px}
+.line{display:grid;grid-template-columns:150px 1fr;gap:8px;padding:9px 0;border-bottom:1px dashed rgba(0,255,102,.18);font-size:13px}
+.line:last-child{border-bottom:none}
+.k{color:#57ffa0;font-size:10.5px;letter-spacing:2px;text-transform:uppercase;padding-top:2px}
+.v{color:#eafff2;word-break:break-word;letter-spacing:.6px}
+.v.hot{color:var(--c);text-shadow:0 0 10px rgba(0,255,240,.7)}
+@media(max-width:520px){.line{grid-template-columns:110px 1fr;font-size:12px}}
+
+/* ===== CHANNEL BUTTON ===== */
+.chan-float{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:20;
+}
+.chan-btn{
+  display:inline-flex;align-items:center;gap:10px;text-decoration:none;
+  background:linear-gradient(135deg,#25D366,#128C7E);
+  color:#fff;font-family:inherit;font-weight:800;font-size:14px;letter-spacing:1.5px;
+  padding:14px 26px;border-radius:50px;border:2px solid #6cffa1;
+  box-shadow:0 0 22px rgba(37,211,102,.85),0 0 46px rgba(37,211,102,.45);
+  animation:pulse 1.9s ease-in-out infinite;text-shadow:0 1px 2px rgba(0,0,0,.4);
+  white-space:nowrap;
+}
+@keyframes pulse{
+  0%,100%{box-shadow:0 0 18px rgba(37,211,102,.7),0 0 40px rgba(37,211,102,.35);transform:scale(1)}
+  50%{box-shadow:0 0 34px rgba(37,211,102,1),0 0 70px rgba(37,211,102,.6);transform:scale(1.04)}
+}
+.chan-btn:hover{filter:brightness(1.15)}
+.chan-btn svg{width:20px;height:20px;fill:#fff;flex:none}
+
+.chan-inline{margin-top:14px;text-align:center}
+.chan-inline a{
+  display:inline-block;text-decoration:none;color:#25D366;border:1px dashed #25D366;
+  padding:9px 16px;font-size:11.5px;letter-spacing:1.5px;transition:.18s;
+}
+.chan-inline a:hover{background:#25D366;color:#001b09}
+
+footer{
+  text-align:center;font-size:10px;letter-spacing:2.5px;color:#2f7a52;margin-top:26px;
+  padding-top:14px;border-top:1px solid rgba(0,255,102,.15);
+}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:#00100a}
+::-webkit-scrollbar-thumb{background:rgba(0,255,102,.4);border-radius:4px}
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<div class="scan"></div>
+<div class="vignette"></div>
+
+<div class="wrap">
+
+  <div class="topbar">
+    <span class="live"><span class="dot"></span> SYSTEM ONLINE</span>
+    <span>NODE :: PK-04 / SECURE</span>
+    <span id="clock">00:00:00</span>
+  </div>
+
+  <h1>ARBAB <span>SIM</span> DATABASE<br>TOOL
+    <span class="glitch" aria-hidden="true">ARBAB SIM DATABASE<br>TOOL</span>
+  </h1>
+  <div class="sub">[ SIM DATABASE TERMINAL · v3.7 · ENCRYPTED CHANNEL ]</div>
+
+  <div class="ticker"><div class="ticker-track" id="tickerTrack">// ARBAB SIM DATABASE TOOL // SECURE NODE CONNECTED // PAKISTAN TELECOM GRID // ENTER NUMBER TO START LOOKUP // JOIN THE WHATSAPP CHANNEL FOR UPDATES // DATA ENCRYPTED AES-256 //</div></div>
+
+  <div class="stats">
+    <div class="stat"><b id="s1">0</b><small>RECORDS LOADED</small></div>
+    <div class="stat"><b id="s2">0</b><small>NETWORKS</small></div>
+    <div class="stat"><b id="s3">0</b><small>LOOKUPS DONE</small></div>
+    <div class="stat"><b>100%</b><small>UPTIME</small></div>
+  </div>
+
+  <div class="grid">
+
+    <div class="panel">
+      <div class="p-title">TARGET INPUT</div>
+
+      <label>COUNTRY CODE</label>
+      <select id="country">
+        <option value="92">+92  PAKISTAN</option>
+        <option value="1">+1  USA / CANADA</option>
+        <option value="44">+44  UK</option>
+        <option value="971">+971  UAE</option>
+        <option value="966">+966  SAUDI ARABIA</option>
+        <option value="91">+91  INDIA</option>
+        <option value="880">+880  BANGLADESH</option>
+        <option value="93">+93  AFGHANISTAN</option>
+      </select>
+
+      <label>MOBILE NUMBER</label>
+      <input id="number" type="tel" inputmode="numeric" placeholder="03XXXXXXXXX" maxlength="15" autocomplete="off">
+
+      <label>CNIC (OPTIONAL)</label>
+      <input id="cnic" type="text" placeholder="42101-XXXXXXX-X" maxlength="15" autocomplete="off">
+
+      <div class="btns">
+        <button class="btn" id="searchBtn">▶ LOOKUP</button>
+        <button class="btn danger" id="clearBtn">✕ CLEAR</button>
+      </div>
+
+      <div class="bar-wrap" id="barWrap">
+        <div class="bar"><i id="barFill"></i></div>
+        <div class="bar-txt"><span id="barLabel">INITIALIZING...</span><span id="barPct">0%</span></div>
+      </div>
+
+      <div class="chan-inline">
+        <a href="https://whatsapp.com/channel/0029Vb8VroCEKyZPV343Hp2f" target="_blank" rel="noopener">📡 JOIN MY WHATSAPP CHANNEL</a>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="p-title">LIVE TERMINAL</div>
+      <div class="term" id="term"></div>
+    </div>
+
+  </div>
+
+  <div class="results" id="results"></div>
+
+  <footer>ARBAB SIM DATABASE TOOL :: <span id="year"></span> :: ALL RIGHTS RESERVED</footer>
+</div>
+
+<div class="chan-float">
+  <a class="chan-btn" href="https://whatsapp.com/channel/0029Vb8VroCEKyZPV343Hp2f" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.347-.347.52-.52.174-.174.232-.298.347-.497.115-.198.057-.371-.058-.52-.116-.148-.66-1.588-.904-2.175-.238-.571-.48-.494-.66-.503-.17-.008-.364-.01-.56-.01-.194 0-.51.073-.777.37-.267.298-1.02.995-1.02 2.428 0 1.432 1.044 2.815 1.19 3.014.145.198 2.05 3.13 4.966 4.39.694.3 1.235.478 1.658.612.696.222 1.33.19 1.83.116.558-.083 1.718-.702 1.96-1.38.243-.677.243-1.258.17-1.38-.072-.122-.267-.196-.564-.345zM12.05 21.785h-.004a9.87 9.87 0 01-5.031-1.378l-.36-.214-3.742.982.999-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884zm8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+    JOIN MY CHANNEL
+  </a>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- MATRIX RAIN ---------- */
+  var canvas = document.getElementById('matrix');
+  var ctx = canvas.getContext('2d');
+  var cols, drops, fontSize = 14;
+  var chars = "01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEF#$%&@";
+
+  function resize(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    cols = Math.floor(canvas.width / fontSize);
+    drops = [];
+    for(var i=0;i<cols;i++) drops[i] = Math.random() * -60;
+  }
+  function draw(){
+    ctx.fillStyle = "rgba(2,7,3,0.10)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.font = fontSize + "px monospace";
+    for(var i=0;i<cols;i++){
+      var ch = chars.charAt(Math.floor(Math.random()*chars.length));
+      ctx.fillStyle = Math.random() > 0.975 ? "#d6ffe8" : "#00ff66";
+      ctx.fillText(ch, i*fontSize, drops[i]*fontSize);
+      if(drops[i]*fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i] += 0.55;
+    }
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  setInterval(draw, 55);
+
+  /* ---------- CLOCK ---------- */
+  function tick(){
+    var d = new Date();
+    var p = function(n){ return n < 10 ? '0' + n : '' + n; };
+    document.getElementById('clock').textContent = p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+  }
+  tick(); setInterval(tick, 1000);
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  /* ---------- STATS COUNTERS ---------- */
+  function animateTo(el, target, ms){
+    var start = performance.now(), from = 0;
+    function step(t){
+      var k = Math.min(1, (t - start) / ms);
+      var val = Math.floor(from + (target - from) * (1 - Math.pow(1 - k, 3)));
+      el.textContent = val.toLocaleString('en-US');
+      if(k < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  animateTo(document.getElementById('s1'), 273847912, 2200);
+  animateTo(document.getElementById('s2'), 4, 900);
+  animateTo(document.getElementById('s3'), 18432, 1600);
+
+  /* ---------- TERMINAL ---------- */
+  var term = document.getElementById('term');
+  var termQueue = [], termBusy = false;
+
+  function termLine(text, cls){
+    termQueue.push({text:text, cls:cls || 'ok'});
+    if(!termBusy) runTerm();
+  }
+  function runTerm(){
+    if(!termQueue.length){ termBusy = false; return; }
+    termBusy = true;
+    var item = termQueue.shift();
+    var d = document.createElement('div');
+    d.className = item.cls;
+    term.appendChild(d);
+    var i = 0, dur = Math.min(60, 900 / Math.max(item.text.length, 1));
+    var iv = setInterval(function(){
+      i += 2;
+      d.textContent = item.text.slice(0, i);
+      term.scrollTop = term.scrollHeight;
+      if(i >= item.text.length){
+        clearInterval(iv);
+        term.scrollTop = term.scrollHeight;
+        setTimeout(runTerm, 90);
+      }
+    }, Math.max(dur, 8));
+  }
+
+  /* ---------- BOOT LOG ---------- */
+  setTimeout(function(){
+    termLine("[ OK ] ARBAB SIM DATABASE TOOL v3.7", "ok");
+    termLine("[ OK ] Secure node handshake complete", "info");
+    termLine("[ OK ] Telecom grid index loaded (JAZZ / ZONG / TELENOR / UFONE)", "ok");
+    termLine("[ .. ] Awaiting target number...", "dim");
+  }, 400);
+
+  /* ---------- FAKE DATA ENGINE (deterministic per number) ---------- */
+  var FIRST_NAMES = ["Muhammad","Ahmed","Bilal","Usman","Saad","Hamza","Imran","Faisal","Zubair","Kashif","Ali","Waqas","Nadeem","Abdul","Shahid","Naveed","Tayyab","Asif","Hassan","Danish","Rizwan","Salman","Junaid","Farhan","Adnan","Tariq","Sohail","Rashid","Kamran","Yasir","Arslan","Shahzaib","Waleed","Hammad","Mudassar"];
+  var LAST_NAMES = ["Ali","Raza","Hussain","Tariq","Khan","Sheikh","Abbas","Mehmood","Ahmed","Nawaz","Akhtar","Rehman","Iqbal","Anjum","Javed","Butt","Chaudhry","Malik","Qureshi","Siddiqui","Farooq","Gill","Sandhu","Baig","Mirza","Dar","Awan","Rana","Bhatti","Cheema"];
+  var CITIES = ["Karachi","Lahore","Islamabad","Rawalpindi","Faisalabad","Multan","Peshawar","Quetta","Gujranwala","Sialkot","Hyderabad","Bahawalpur","Sargodha","Sukkur","Mardan","Abbottabad","Sahiwal","Okara","Vehari","Jhang","Larkana","Sheikhupura","Kasur","Dera Ghazi Khan"];
+  var AREAS = ["Gulshan-e-Iqbal Block 13","DHA Phase 5","Model Town","Johar Town","Saddar Bazaar","Bahria Town Phase 7","Scheme 33","Satellite Town","Gulberg III","Iqbal Town","Cantt Area","Shah Faisal Colony","Nazimabad No. 4","F-10 Markaz","G-11 Markaz","Township Sector B","Mansoorah","Shadman","Gulistan-e-Johar","North Nazimabad"];
+  var NETWORKS = [
+    {name:"JAZZ",      color:"#ff2b47", prefix:["0300","0301","0302","0303","0304","0305","0306","0307","0308","0309","0320","0321","0322","0323","0324"]},
+    {name:"ZONG",      color:"#00fff0", prefix:["0310","0311","0312","0313","0314","0315","0316","0317","0318"]},
+    {name:"TELENOR",   color:"#00ff66", prefix:["0340","0341","0342","0343","0344","0345","0346","0347","0348","0349"]},
+    {name:"UFONE",     color:"#ffd400", prefix:["0330","0331","0332","0333","0334","0335","0336","0337","0338","0339"]}
+  ];
+  var SIM_TYPES = ["PREPAID","POSTPAID","BIOMETRIC VERIFIED","CORPORATE"];
+  var STATUSES = ["ACTIVE","ACTIVE","ACTIVE","ACTIVE","BLOCKED","SUSPENDED"];
+
+  function hashStr(s){
+    var h = 2166136261;
+    for(var i=0;i<s.length;i++){
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function seeded(seed){
+    var s = seed >>> 0;
+    return function(){
+      s += 0x6D2B79F5;
+      var t = s;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function pick(rnd, arr){ return arr[Math.floor(rnd() * arr.length)]; }
+  function pad(n, w){ n = '' + n; while(n.length < w) n = '0' + n; return n; }
+
+  fun
